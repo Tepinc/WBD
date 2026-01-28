@@ -1,0 +1,2093 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>What Boo Drew: Pantry Ball Raid</title>
+  <style>
+    body { margin:0; background:#0b0f14; color:#e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .wrap { max-width: 1180px; margin: 24px auto; padding: 0 16px; display: grid; gap: 12px; grid-template-columns: 1fr 360px; }
+    @media (max-width: 980px){ .wrap{ grid-template-columns: 1fr; } }
+    .panel { background:#0f1620; border:1px solid #223044; border-radius: 14px; padding: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+    h1 { font-size: 18px; margin: 0 0 10px; }
+    .hud { display:grid; gap: 10px; }
+    .kv { display:flex; justify-content: space-between; gap: 10px; }
+    .kv b { font-weight: 700; }
+    .chips { display:flex; gap: 8px; flex-wrap: wrap; }
+    .chip { padding: 6px 10px; border-radius: 999px; border:1px solid #223044; background:#0b1119; }
+    .chip.r { border-color:#ff2d2d; }
+    .chip.g { border-color:#19d15d; }
+    .chip.b { border-color:#2d6bff; }
+    .chip.y { border-color:#ffd800; }
+    .chip.n { border-color:#44566f; }
+    .log { font-size: 12px; line-height: 1.35; max-height: 260px; overflow:auto; background:#0b1119; border:1px solid #223044; border-radius: 10px; padding: 10px; }
+    canvas {
+      width: 100%;
+      height: 72vh;
+      image-rendering: pixelated;
+      border-radius: 14px;
+      border:1px solid #223044;
+      background:#06090d;
+      display:block;
+    }
+    .controls { font-size: 12px; color:#aab6c4; }
+    .btnrow { display:flex; gap: 10px; flex-wrap: wrap; }
+    .modeRow{ display:flex; align-items:center; gap:10px; margin:10px 0 10px; }
+    .modeRow .tag{ font-size: 12px; color:#aab6c4; }
+    .modeRow select{ flex:1; background:#0b1119; color:#e6edf3; border:1px solid #223044; padding:6px 10px; border-radius: 10px; font: inherit; }
+
+    button { cursor:pointer; background:#152235; color:#e6edf3; border:1px solid #2a3b56; padding: 8px 10px; border-radius: 10px; font: inherit; }
+    button:hover{ background:#1a2a41; }
+    .status { padding: 8px 10px; border-radius: 10px; border:1px solid #223044; background:#0b1119; }
+    .small { font-size: 12px; color:#aab6c4; }
+    .hr { height:1px; background:#223044; margin: 8px 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  
+    canvas{ touch-action: none; }
+    body{ overscroll-behavior: none; }
+    .mobileControls{ display:none; margin-top:12px; user-select:none; -webkit-user-select:none; }
+    .mobileControls .row{ display:flex; gap:10px; justify-content:center; margin:8px 0; }
+    .padBtn{ width:56px; height:56px; border-radius:14px; border:1px solid #223044; background:#0b1119; color:#e6edf3; font: inherit; font-weight:700; }
+    .actBtn{ height:48px; padding:0 14px; border-radius:14px; border:1px solid #223044; background:#0b1119; color:#e6edf3; font: inherit; font-weight:700; }
+    .padBtn:active, .actBtn:active{ transform: translateY(1px); }
+    @media (max-width: 900px){
+      .wrap{ grid-template-columns: 1fr; }
+      .mobileControls{ display:block; }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <canvas id="c"></canvas>
+
+      <div class="mobileControls" aria-label="Touch controls">
+        <div class="row">
+          <button class="padBtn" data-k="arrowup">▲</button>
+        </div>
+        <div class="row">
+          <button class="padBtn" data-k="arrowleft">◀</button>
+          <button class="padBtn" data-k="arrowdown">▼</button>
+          <button class="padBtn" data-k="arrowright">▶</button>
+        </div>
+        <div class="row">
+          <button class="actBtn" data-k="e">Pick (E)</button>
+          <button class="actBtn" data-k="l">Lure (L)</button>
+          <button class="actBtn" data-k="f">Sprout (F)</button>
+        </div>
+        <div class="row">
+          <button class="actBtn" data-k="x">Drop (X)</button>
+          <button class="actBtn" data-k="r">Reset (R)</button>
+          <button class="actBtn" data-k="m">Music (M)</button>
+        </div>
+        <div class="small" style="text-align:center; margin-top:6px;">Tip: rotate phone for more view. Controls mirror keyboard.</div>
+      </div>
+      <div class="small" style="margin-top:10px;">
+        Welcome: <b>Pantry Ball Raid!</b> Help Boo find the ball, look out for the mobs.  Once they catch Boo, there's no escape.
+      </div>
+    </div>
+
+    <div class="panel hud">
+      <h1>What Boo Drew: Pantry Ball Raid</h1>
+      <div class="modeRow">
+        <span class="tag">Mode</span>
+        <select id="modeSel" aria-label="Difficulty mode">
+          <option value="easy">Easy</option>
+          <option value="hard">Hard</option>
+        </select>
+        <button id="applyModeBtn" class="small">Apply</button>
+      </div>
+
+      <div class="status" id="status">Boo wants the pantry ball (O). Exactly 4 doors block the way. Plan routes. Outsmart mobs.</div>
+
+      <div class="kv"><span>Moves</span><b id="moves">0</b></div>
+      <div class="kv"><span>Lures (pocket)</span><b id="lures">0</b></div>
+      <div class="kv"><span>Sprouts (pocket)</span><b id="sprouts">0</b></div>
+      <div class="kv"><span>Carrying key</span><b id="carry">none</b></div>
+      <div class="kv"><span>Lure placed</span><b id="lureActive">no</b></div>
+
+      <div class="hr"></div>
+
+      <div>
+  <div style="margin-bottom:6px;"><b>Inventory</b></div>
+  <div class="chips">
+    <span class="chip n">Lures: <b id="invLures">0</b></span>
+    <span class="chip n">Sprouts: <b id="invSprouts">0</b></span>
+    <span class="chip n" id="invKeyChip">Key: <b id="invKey">none</b></span>
+  </div>
+  <div class="small" style="margin-top:6px;">
+    Strategy rule: carry <b>ONE key</b> at a time. Doors consume the key when opened. Drop keys with <b>X</b>.
+  </div>
+</div>
+
+<div class="hr"></div>
+
+      <div class="controls">
+        <div><b>Move:</b> Arrow keys / WASD</div>
+        <div><b>E:</b> pick up item on your tile (key / lure / sprout)</div>
+        <div><b>X:</b> drop carried key (only on empty floor)</div>
+        <div><b>L:</b> place lure (uses 1 lure; freezes mob on contact)</div>
+        <div><b>F:</b> sprout → fart cloud (toxic tile kills 1 mob stepping in it, then vanishes)</div>
+        <div><b>M:</b> music ON/OFF</div>
+        <div><b>R:</b> restart (new house; inventory resets)</div>
+      </div>
+
+      <div class="btnrow">
+        <button id="restart">Restart (R)</button>
+        <button id="pickup">Pick up (E)</button>
+        <button id="drop">Drop key (X)</button>
+        <button id="placeLure">Place lure (L)</button>
+        <button id="fart">Fart (F)</button>
+        <button id="musicToggle">Music: OFF (M)</button>
+      </div>
+
+      <div>
+        <div style="margin:10px 0 6px;">Event log</div>
+        <div class="log" id="log"></div>
+      </div>
+
+      <div class="small">
+        Tip: Look ahead and plan which colour key to carry.
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  /* =========================================================
+     CONFIG
+     ========================================================= */
+  const MODES = {
+    easy: {
+      width: 51,               // fixed width (no horizontal scroll)
+      height: 95,              // tall (vertical travel)
+      rooms: 26,               // room count
+      doorCount: 4,            // exactly 4 locked doors to reach the ball
+      mobCount: 10,
+      mobChaseRange: 10,       // smaller aggro radius
+      luresStart: 2,
+      lurePickups: 10,
+      freezeTurns: 18,
+      sproutPickups: null,     // null => 1 per 2 mobs
+    },
+    hard: {
+      width: 61,               // bigger house
+      height: 125,             // taller house
+      rooms: 34,               // more rooms
+      doorCount: 7,            // more locked doors
+      mobCount: 16,            // more mobs
+      mobChaseRange: 12,       // slightly larger aggro
+      luresStart: 2,
+      lurePickups: 12,
+      freezeTurns: 14,         // shorter freeze
+      sproutPickups: null,     // null => 1 per 2 mobs
+    }
+  };
+
+  let currentMode = "easy";
+  let CFG = { ...MODES[currentMode] };
+
+  const TILE = 16;
+
+  const COL = {
+    wall:   "#1b2433",
+    wallOuter:"#1a2230",
+    wallInner:"#2b3648",
+    floor:  "#0b1119",
+    floorRoom:"#1c2836",
+    floorHall:"#0c121b",
+    floorCarpet:"#223043",
+    floorWood:"#24301f",
+    floorTile:"#172c3f",
+    floorPantry:"#274566",
+    shadowA:"rgba(0,0,0,0.35)",
+    shadowB:"rgba(0,0,0,0.22)",
+    ui:     "#223044",
+
+    boo:    "#f5d90a",
+
+    pantry: "#e8f1ff",
+    ball:   "#ffb86b",
+
+    mob:    "#ff5d5d",
+    frozen: "#9aa7b8",
+
+    keyR:   "#ff4b4b",
+    keyG:   "#3dff7a",
+    keyB:   "#4b7bff",
+    keyY:   "#ffd800",
+
+    doorR:  "#ff2d2d",
+    doorG:  "#19d15d",
+    doorB:  "#2d6bff",
+    doorY:  "#ffd800",
+
+    lurePlaced: "#ffd36b",
+    lurePickup: "#6ee7ff",
+
+    sprout: "#7CFF6B",
+    toxic:  "#b8ff3d",
+  };
+
+  /* =========================================================
+     UI
+     ========================================================= */
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d", { alpha: false });
+
+  const elMoves = document.getElementById("moves");
+  const elLures = document.getElementById("lures");
+  const elSprouts = document.getElementById("sprouts");
+  const elCarry = document.getElementById("carry");
+  const elLureActive = document.getElementById("lureActive");
+
+  const elInvLures = document.getElementById("invLures");
+  const elInvSprouts = document.getElementById("invSprouts");
+  const elInvKey = document.getElementById("invKey");
+  const elInvKeyChip = document.getElementById("invKeyChip");
+
+  const elLog = document.getElementById("log");
+  const elStatus = document.getElementById("status");
+
+  document.getElementById("restart").addEventListener("click", () => reset(true));
+  document.getElementById("pickup").addEventListener("click", () => pickupHere(state));
+  document.getElementById("drop").addEventListener("click", () => dropKey(state));
+  document.getElementById("placeLure").addEventListener("click", () => placeLure(state));
+  document.getElementById("fart").addEventListener("click", () => fart(state));
+  const musicBtn = document.getElementById("musicToggle");
+  musicBtn.addEventListener("click", () => toggleMusic());
+
+  // Difficulty mode
+  const modeSel = document.getElementById("modeSel");
+  const applyModeBtn = document.getElementById("applyModeBtn");
+  if (modeSel && applyModeBtn){
+    modeSel.value = currentMode;
+    applyModeBtn.addEventListener("click", () => {
+      currentMode = modeSel.value === "hard" ? "hard" : "easy";
+      CFG = { ...MODES[currentMode] };
+      reset(true);
+      if(state) pushLog(state, `Mode set to ${currentMode.toUpperCase()}. New house generated.`);
+      syncHud();
+      draw();
+    });
+  }
+
+
+  /* =========================================================
+     CAMERA (vertical tracking only)
+     ========================================================= */
+  const cam = { x0:0, y0:0, vw:0, vh:0, y:0, ty:0, shake:0, shakeMag:0 };
+
+  function updateViewportSize() {
+    const cssH = canvas.clientHeight;
+    const dpr = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+
+    cam.vw = state.dungeon.width; // full width always
+    let vh = Math.floor((cssH * dpr) / TILE);
+    vh = Math.max(15, vh);
+    if (vh % 2 === 0) vh--;
+    cam.vh = Math.min(vh, state.dungeon.height);
+
+    canvas.width  = cam.vw * TILE;
+    canvas.height = cam.vh * TILE;
+  }
+
+  function updateCamera() {
+    cam.x0 = 0;
+    const halfH = Math.floor(cam.vh / 2);
+
+    // Look-ahead in the direction Boo last moved (feels more "90s" than dead-centre lock)
+    const look = (state.boo.vy||0) * 3;
+
+    cam.ty = state.boo.y - halfH + look;
+    cam.ty = Math.max(0, Math.min(cam.ty, state.dungeon.height - cam.vh));
+
+    // Ease camera (reduces jitter and feels more "console")
+    if(!Number.isFinite(cam.y)) cam.y = cam.ty;
+    cam.y += (cam.ty - cam.y) * 0.18;
+
+    cam.y0 = Math.round(cam.y);
+
+    // shake decay
+    if(cam.shake > 0) cam.shake--;
+    else cam.shakeMag = 0;
+  }
+
+  function triggerShake(mag=2, frames=10){
+    cam.shake = Math.max(cam.shake, frames);
+    cam.shakeMag = Math.max(cam.shakeMag, mag);
+  }
+
+
+  function isVisible(mx,my){
+    return mx>=cam.x0 && my>=cam.y0 && mx<cam.x0+cam.vw && my<cam.y0+cam.vh;
+  }
+  function toScreen(mx,my){ return { sx: mx - cam.x0, sy: my - cam.y0 }; }
+
+  /* =========================================================
+     AUDIO (music + sfx)
+     ========================================================= */
+  let audioCtx = null;
+  let masterGain = null;
+  let musicOn = false;
+
+  // Win celebration FX (visual + audio). Runs without changing gameplay rules.
+  let winFx = { active:false, t0:0, particles:[], raf:0 };
+
+  function startWinFx(){
+    winFx.active = true;
+    winFx.t0 = performance.now();
+    winFx.particles = [];
+    // Spawn confetti burst around Boo's screen position
+    const sp = toScreen(state.boo.x, state.boo.y);
+    const cx = (sp.sx + 0.5) * TILE;
+    const cy = (sp.sy + 0.5) * TILE;
+
+    const cols = ["#ff4b4b","#4b7bff","#3dff7a","#ffe04b","#e6edf3"];
+    for(let i=0;i<140;i++){
+      winFx.particles.push({
+        x: cx + rand(-40,40),
+        y: cy + rand(-40,40),
+        vx: (Math.random()*2-1)*3.2,
+        vy: -Math.random()*5.2 - 1.2,
+        g: 0.22 + Math.random()*0.10,
+        life: 900 + Math.random()*650,
+        born: performance.now(),
+        size: 2 + Math.floor(Math.random()*3),
+        c: cols[Math.floor(Math.random()*cols.length)]
+      });
+    }
+    if(!winFx.raf){
+      winFx.raf = requestAnimationFrame(tickWinFx);
+    }
+  }
+
+  function tickWinFx(ts){
+    if(!winFx.active){ winFx.raf = 0; return; }
+    const now = ts;
+
+    for(const p of winFx.particles){
+      const age = now - p.born;
+      if(age > p.life) continue;
+      p.vy += p.g;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.992;
+      p.vy *= 0.992;
+    }
+
+    if(now - winFx.t0 > 2200){
+      winFx.active = false;
+      winFx.raf = 0;
+      draw();
+      return;
+    }
+    draw();
+    winFx.raf = requestAnimationFrame(tickWinFx);
+  }
+
+  function renderWinFx(){
+    const now = performance.now();
+    const t = (now - winFx.t0) / 2200;
+
+    // soft screen flash
+    const flash = Math.max(0, 0.45 - t) * 0.9;
+    if(flash>0){
+      ctx.fillStyle = `rgba(255,255,255,${flash})`;
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
+
+    // confetti
+    for(const p of winFx.particles){
+      const age = now - p.born;
+      if(age > p.life) continue;
+      ctx.fillStyle = p.c;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+
+    // win banner
+    const bannerW = Math.min(560, canvas.width-40);
+    const bannerH = 86;
+    const bx = (canvas.width - bannerW)/2;
+    const by = 24;
+
+    ctx.fillStyle = "rgba(15,22,32,0.94)";
+    ctx.strokeStyle = "rgba(230,237,243,0.25)";
+    ctx.lineWidth = 2;
+    roundRect(ctx, bx, by, bannerW, bannerH, 14, true, true);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#e6edf3";
+    ctx.font = "700 22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    ctx.fillText("PANTRY BALL SECURED!", canvas.width/2, by + 30);
+
+    ctx.font = "14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    ctx.fillStyle = "rgba(230,237,243,0.85)";
+    ctx.fillText(`Score: ${state.moves} moves  •  Press R for a new raid`, canvas.width/2, by + 60);
+  }
+
+  function winFanfareSfx(){
+    ensureAudio();
+    if(!audioCtx || !masterGain) return;
+
+    // A short SNES-ish fanfare (lead + bass stabs)
+    const now = audioCtx.currentTime + 0.02;
+
+    function note(freq, t, dur, type, vol){
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+      o.connect(g); g.connect(masterGain);
+      o.start(t); o.stop(t+dur+0.03);
+    }
+
+    // lead tag: C-E-G-C (bright resolve)
+    const lead = [
+      [261.63, 0.00, 0.12],
+      [329.63, 0.12, 0.12],
+      [392.00, 0.24, 0.12],
+      [523.25, 0.36, 0.22],
+      [659.25, 0.60, 0.14],
+      [523.25, 0.74, 0.24],
+    ];
+    for(const [f,off,d] of lead){
+      note(f, now+off, d, "square", 0.16);
+      // light harmony a third below for thickness
+      note(f/1.2599, now+off, d, "square", 0.06);
+    }
+
+    // bass stabs
+    const bass = [
+      [130.81, 0.00, 0.22],
+      [174.61, 0.24, 0.22],
+      [196.00, 0.48, 0.22],
+      [130.81, 0.72, 0.28],
+    ];
+    for(const [f,off,d] of bass){
+      note(f, now+off, d, "triangle", 0.10);
+    }
+
+    // tiny "firework" noise tick
+    const n = audioCtx.createBufferSource();
+    const dur = 0.10;
+    const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate*dur), audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<data.length;i++){ data[i] = (Math.random()*2-1) * (1 - i/data.length); }
+    n.buffer = buf;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.0001, now+0.36);
+    ng.gain.exponentialRampToValueAtTime(0.12, now+0.37);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now+0.45);
+    n.connect(ng); ng.connect(masterGain);
+    n.start(now+0.36); n.stop(now+0.46);
+  }
+
+  function winCelebration(){
+    // Let the log do the "text", and the FX do the hype.
+    try{ barkSfx();
+      triggerShake(2,8); }catch(e){}
+    try{ winFanfareSfx(); }catch(e){}
+    startWinFx();
+  }
+
+  function ensureAudio(){
+    if(audioCtx && masterGain) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC){
+      console.warn("WebAudio not supported.");
+      return;
+    }
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.07;
+    masterGain.connect(audioCtx.destination);
+  }
+
+// --- SFX helpers (kept simple + SNES-y). Always safe: never throws.
+function _safeEnsureAudio(){
+  try{ ensureAudio(); }catch(e){ console.warn(e); }
+  if(audioCtx && audioCtx.state === "suspended"){
+    // Resume on user gesture where possible
+    audioCtx.resume().catch(()=>{});
+  }
+  return !!audioCtx;
+}
+
+function _tone(freq, dur=0.08, type="square", vol=0.25, when=0){
+  if(!_safeEnsureAudio()) return;
+  const t0 = audioCtx.currentTime + when;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol) * masterGain.gain.value * 12, t0+0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(t0); o.stop(t0+dur+0.02);
+}
+
+function _noise(dur=0.06, vol=0.18, when=0, hp=1200){
+  if(!_safeEnsureAudio()) return;
+  const t0 = audioCtx.currentTime + when;
+  const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+  const buf = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){
+    // Slightly “crunchy” noise
+    data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+
+  const filt = audioCtx.createBiquadFilter();
+  filt.type = "highpass";
+  filt.frequency.setValueAtTime(hp, t0);
+
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol * masterGain.gain.value * 10, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+
+  src.connect(filt); filt.connect(g); g.connect(masterGain);
+  src.start(t0); src.stop(t0+dur+0.02);
+}
+
+// Public SFX used by gameplay
+function barkSfx(){
+  // short “woof” two-tone
+  _tone(220, 0.05, "square", 0.22, 0.00);
+  _tone(165, 0.07, "square", 0.20, 0.04);
+  _noise(0.05, 0.08, 0.00, 900);
+}
+
+function lurePlaceSfx(){
+  // little “plop”
+  _tone(440, 0.05, "square", 0.18, 0.00);
+  _tone(330, 0.06, "square", 0.16, 0.04);
+}
+
+function lureHitSfx(){
+  // bright “zing”
+  _tone(880, 0.05, "square", 0.20, 0.00);
+  _tone(1175, 0.05, "square", 0.16, 0.04);
+  _noise(0.04, 0.10, 0.00, 1600);
+}
+
+function fartSfx(){
+  // comedic “pffrt” (low noise + falling pitch)
+  _noise(0.10, 0.16, 0.00, 400);
+  _tone(160, 0.06, "triangle", 0.16, 0.00);
+  _tone(120, 0.08, "triangle", 0.14, 0.04);
+}
+
+function mobDieSfx(){
+  // crunchy “pop” + noise tail
+  _tone(196, 0.05, "square", 0.18, 0.00);
+  _tone(98,  0.07, "square", 0.16, 0.04);
+  _noise(0.09, 0.14, 0.00, 700);
+}
+
+
+
+// --- SNES-ish music engine (4 channels: lead, arp, bass, drums) ---
+const BPM = 118;
+const STEP_S = (60 / BPM) / 4; // 16th note in seconds
+let schedTimer = null;
+let nextStepTime = 0;
+let step = 0;
+
+// Key: A minor (easy on the ear; classic SNES vibe)
+// MIDI numbers: A3=57, A4=69
+const KEY = 57; // A3 as tonal center for bass
+const SCALE = [0,2,3,5,7,8,10]; // natural minor degrees
+
+function midiToFreq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+function degToMidi(deg, oct=0){
+  // deg: 0..6 scale degree
+  return (KEY + 12*oct) + SCALE[((deg%7)+7)%7];
+}
+
+// 8 bars (128 steps). Progression: i - VI - III - VII (very SNES)
+// Each entry is [rootDegree, triadType] where triadType: "min","maj","dim"
+const PROG = [
+  [0,"min"], [5,"maj"], [2,"maj"], [6,"maj"],  // bars 1-4
+  [0,"min"], [5,"maj"], [3,"maj"], [6,"maj"],  // bars 5-8 (little lift on bar 7)
+];
+
+function triad(deg, type){
+  // Return 3 scale degrees for triad in this key
+  if(type==="dim") return [deg, deg+2, deg+4]; // diminished feel comes from scale itself; good enough here
+  if(type==="maj") return [deg, deg+2, deg+4];
+  return [deg, deg+2, deg+4]; // minor also derived from scale; keeps it cohesive
+}
+
+// Melody pattern (128 steps). Values are:
+// -1 = rest
+// 0..6 = scale degree relative to key
+// We keep it sparse + catchy (less "derpy loop")
+const MELODY = (() => {
+  const r = -1;
+  // 8 bars x 16 steps
+  return [
+    // bar 1 (i)
+    r,r,4,r, 5,r,4,r, 2,r,1,r, 0,r,r,r,
+    // bar 2 (VI)
+    r,r,5,r, 6,r,5,r, 3,r,2,r, 1,r,r,r,
+    // bar 3 (III)
+    r,r,4,r, 5,r,7,r, 6,r,5,r, 3,r,r,r, // 7 treated as octave degree below via degToMidi wrap
+    // bar 4 (VII)
+    r,r,3,r, 4,r,3,r, 2,r,1,r, 6,r,r,r,
+
+    // bar 5 (i) variation
+    r,r,4,r, 5,r,4,r, 2,r,1,r, 0,r,2,r,
+    // bar 6 (VI)
+    r,r,5,r, 6,r,5,r, 3,r,2,r, 1,r,3,r,
+    // bar 7 (IV-ish lift via deg 3)
+    r,r,3,r, 4,r,5,r, 6,r,5,r, 4,r,3,r,
+    // bar 8 (VII -> i cadence)
+    r,r,6,r, 5,r,4,r, 2,r,1,r, 0,r,r,r,
+  ].map(v => (v===7?0:v)); // keep safe; we'll shift octave where needed
+})();
+
+// A gentle arpeggio that follows the chord (every 16th)
+const ARP_PAT = [0,1,2,1, 0,1,2,1, 0,1,2,1, 0,1,2,1];
+
+// Drums (16-step bar): kick, snare, hat
+const KICK =  [1,0,0,0,  0,0,1,0,  1,0,0,0,  0,0,1,0];
+const SNARE = [0,0,0,0,  1,0,0,0,  0,0,0,0,  1,0,0,0];
+const HAT   = [0,1,0,1,  0,1,0,1,  0,1,0,1,  0,1,0,1];
+
+function currentChord(stepIndex){
+  const bar = Math.floor(stepIndex / 16) % 8;
+  const [rootDeg, type] = PROG[bar];
+  return { rootDeg, type, notes: triad(rootDeg, type) };
+}
+
+function scheduleTone({freq, t, dur, type="square", gain=0.3, vib=0}){
+  if(!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+
+  // tiny vibrato for SNES-ish character
+  if(vib > 0){
+    const lfo = audioCtx.createOscillator();
+    const lg  = audioCtx.createGain();
+    lfo.type = "sine";
+    lfo.frequency.value = 6.0;
+    lg.gain.value = vib;
+    lfo.connect(lg);
+    lg.connect(osc.frequency);
+    lfo.start(t);
+    lfo.stop(t + dur + 0.02);
+  }
+
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+  osc.connect(g);
+  g.connect(masterGain);
+
+  osc.start(t);
+  osc.stop(t + dur + 0.03);
+}
+
+function scheduleNoise({t, dur=0.06, gain=0.08, tone="high"}){
+  if(!audioCtx) return;
+  const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * 0.8;
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+
+  const f = audioCtx.createBiquadFilter();
+  f.type = "bandpass";
+  f.Q.value = 0.9;
+  f.frequency.value = (tone==="low") ? 160 : (tone==="mid") ? 1200 : 6500;
+
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+  src.connect(f);
+  f.connect(g);
+  g.connect(masterGain);
+
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
+
+function musicStep(){
+  const t = nextStepTime;
+
+  const barStep = step % 16;
+  const { rootDeg, notes } = currentChord(step);
+
+  // Drums
+  const s16 = step % 16;
+  if (KICK[s16])  scheduleNoise({ t, dur:0.05, gain:0.13, tone:"low" });
+  if (SNARE[s16]) scheduleNoise({ t, dur:0.07, gain:0.10, tone:"mid" });
+  if (HAT[s16])   scheduleNoise({ t, dur:0.03, gain:0.045, tone:"high" });
+
+  // Bass (triangle) on beats + a little pickup
+  if (step % 4 === 0){
+    const bassMidi = degToMidi(rootDeg, -1); // down an octave
+    scheduleTone({ freq:midiToFreq(bassMidi), t, dur:STEP_S*1.8, type:"triangle", gain:0.22 });
+  } else if (step % 8 === 7){
+    // tiny pickup
+    const bassMidi = degToMidi(rootDeg+4, -1);
+    scheduleTone({ freq:midiToFreq(bassMidi), t, dur:STEP_S*0.9, type:"triangle", gain:0.10 });
+  }
+
+  // Arp (square) every 16th, tucked behind
+  const arpDeg = notes[ARP_PAT[barStep] % notes.length];
+  const arpMidi = degToMidi(arpDeg, 0) + 12; // lift an octave
+  scheduleTone({ freq:midiToFreq(arpMidi), t, dur:STEP_S*0.9, type:"square", gain:0.085, vib: 0 });
+
+  // Lead melody (square) on selected steps (sparser)
+  const mel = MELODY[step % MELODY.length];
+  if (mel !== -1){
+    // slight octave shaping: higher on later bars
+    const bar = Math.floor(step/16) % 8;
+    const oct = (bar >= 6) ? 2 : 1;
+    const leadMidi = degToMidi(mel, oct);
+    scheduleTone({ freq:midiToFreq(leadMidi), t, dur:STEP_S*1.4, type:"square", gain:0.18, vib: 6 });
+    // tiny harmony stab occasionally
+    if ((step % 16) === 8){
+      scheduleTone({ freq:midiToFreq(leadMidi + 7), t, dur:STEP_S*1.2, type:"triangle", gain:0.06 });
+    }
+  }
+
+  step++;
+  nextStepTime += STEP_S;
+}
+
+function startMusic() {
+  ensureAudio(); audioCtx.resume?.();
+  if (schedTimer) return;
+
+  // little louder but still polite
+  masterGain.gain.value = 0.07;
+
+  step = 0;
+  nextStepTime = audioCtx.currentTime + 0.05;
+
+  // scheduler: keep ~0.12s ahead
+  schedTimer = setInterval(() => {
+    if (!audioCtx) return;
+    const ahead = 0.12;
+    while (nextStepTime < audioCtx.currentTime + ahead) musicStep();
+  }, 30);
+}
+
+function stopMusic() {
+  if (schedTimer) clearInterval(schedTimer);
+  schedTimer = null;
+}
+  function toggleMusic() {
+    musicOn = !musicOn;
+    musicBtn.textContent = `Music: ${musicOn ? "ON" : "OFF"} (M)`;
+    if (musicOn) startMusic(); else stopMusic();
+  }
+
+  /* =========================================================
+     PART 1: ROOM-BASED DUNGEON GENERATOR
+     ========================================================= */
+  function generateDungeon(config = {}) {
+    const WIDTH  = config.width  || 51;
+    const HEIGHT = config.height || 95;
+
+    const ROOM_COUNT = config.rooms || 24;
+    const ROOM_MIN = 5;
+    const ROOM_MAX = 11;
+
+    const DOOR_COLORS = ["R","G","B","Y"];
+    const DOOR_COUNT  = config.doorCount ?? 8;
+
+    const grid = Array.from({ length: HEIGHT }, () =>
+      Array.from({ length: WIDTH }, () => "#")
+    );
+
+    function carve(x,y) {
+      if (x>0 && y>0 && x<WIDTH-1 && y<HEIGHT-1) grid[y][x] = ".";
+    }
+
+    function rectClear(x,y,w,h) {
+      for (let yy=y-1; yy<y+h+1; yy++) {
+        for (let xx=x-1; xx<x+w+1; xx++) {
+          if (xx<1 || yy<1 || xx>=WIDTH-1 || yy>=HEIGHT-1) return false;
+          if (grid[yy][xx] === ".") return false;
+        }
+      }
+      return true;
+    }
+
+    const rooms = [];
+    for (let i=0; i<ROOM_COUNT; i++) {
+      const w = rand(ROOM_MIN, ROOM_MAX);
+      const h = rand(ROOM_MIN, ROOM_MAX);
+      const x = rand(2, WIDTH - w - 3);
+      const y = rand(2, HEIGHT - h - 3);
+      if (!rectClear(x,y,w,h)) continue;
+
+      for (let yy=y; yy<y+h; yy++) for (let xx=x; xx<x+w; xx++) carve(xx,yy);
+
+      rooms.push({
+        id: rooms.length,
+        x, y, w, h,
+        cx: Math.floor(x + w/2),
+        cy: Math.floor(y + h/2),
+        links: []
+      });
+    }
+    if (rooms.length < 6) throw new Error("Too few rooms generated");
+
+    function carveH(x1,x2,y){
+      const [a,b] = x1<x2 ? [x1,x2] : [x2,x1];
+      for(let x=a;x<=b;x++) carve(x,y);
+    }
+    function carveV(y1,y2,x){
+      const [a,b] = y1<y2 ? [y1,y2] : [y2,y1];
+      for(let y=a;y<=b;y++) carve(x,y);
+    }
+
+    // Connect rooms
+    rooms.sort((a,b)=>a.cy-b.cy);
+    for (let i=1; i<rooms.length; i++) {
+      const a = rooms[i-1];
+      const b = rooms[i];
+      if (Math.random() < 0.5) { carveH(a.cx, b.cx, a.cy); carveV(a.cy, b.cy, b.cx); }
+      else { carveV(a.cy, b.cy, a.cx); carveH(a.cx, b.cx, b.cy); }
+      a.links.push(b.id); b.links.push(a.id);
+    }
+
+    // Start & goal
+    const startRoom = rooms[0];
+    const goalRoom  = rooms[rooms.length-1];
+    const start = { x:startRoom.cx, y:startRoom.cy };
+    const goal  = { x:goalRoom.cx,  y:goalRoom.cy  };
+
+    // Room "identity" (simple SNES-era vibe): carpet / wood / tile, pantry is special
+    const THEMES = ["carpet","wood","tile"];
+    for(const r of rooms){
+      r.theme = THEMES[Math.floor(Math.random()*THEMES.length)];
+    }
+    startRoom.theme = "carpet";
+    goalRoom.theme = "pantry";
+
+
+    // Spine path via BFS on rooms
+    const prev = Array(rooms.length).fill(null);
+    const q = [startRoom.id];
+    prev[startRoom.id] = startRoom.id;
+    while (q.length) {
+      const r = q.shift();
+      if (r === goalRoom.id) break;
+      for (const n of rooms[r].links) {
+        if (prev[n] !== null) continue;
+        prev[n] = r;
+        q.push(n);
+      }
+    }
+    if (prev[goalRoom.id] === null) throw new Error("No room path start → goal");
+
+    const spine = [];
+    let cur = goalRoom.id;
+    while (cur !== startRoom.id) { spine.push(cur); cur = prev[cur]; }
+    spine.push(startRoom.id);
+    spine.reverse();
+
+    if (spine.length < DOOR_COUNT + 1) throw new Error("Spine too short for required doors");
+
+    // Place doors along the actual corridor path between room centres
+// and ensure doors are NOT placed inside rooms.
+const doors = [];
+const colors = DOOR_COLORS.slice();
+shuffle(colors);
+
+function inAnyRoom(x,y){
+  for (const r of rooms){
+    if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return r.id;
+  }
+  return -1;
+}
+
+function passableForDoorPath(x,y){
+  const t = grid[y][x];
+  return t === "."; // only carve-floor is traversable here (keys/pickups not placed yet)
+}
+
+function bfsPath(ax,ay,bx,by){
+  const W=WIDTH, H=HEIGHT;
+  const prev = Array.from({length:H}, ()=>Array.from({length:W}, ()=>null));
+  const q=[{x:ax,y:ay}];
+  prev[ay][ax] = {x:ax,y:ay};
+
+  while(q.length){
+    const cur=q.shift();
+    if(cur.x===bx && cur.y===by) break;
+
+    for(const d of [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]){
+      const nx=cur.x+d.x, ny=cur.y+d.y;
+      if(nx<0||ny<0||nx>=W||ny>=H) continue;
+      if(prev[ny][nx]) continue;
+      if(!passableForDoorPath(nx,ny)) continue;
+      prev[ny][nx]=cur;
+      q.push({x:nx,y:ny});
+    }
+  }
+  if(!prev[by][bx]) return null;
+
+  // backtrack
+  const path=[];
+  let cx=bx, cy=by;
+  while(!(cx===ax && cy===ay)){
+    path.push({x:cx,y:cy});
+    const p=prev[cy][cx];
+    cx=p.x; cy=p.y;
+  }
+  path.push({x:ax,y:ay});
+  path.reverse();
+  return path;
+}
+
+// corridor choke score: lower = more corridor-like (good for doors)
+function corridorScore2(x,y){
+  let open=0;
+  for(const d of [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]){
+    const nx=x+d.x, ny=y+d.y;
+    if(nx<0||ny<0||nx>=WIDTH||ny>=HEIGHT) continue;
+    const t = grid[ny][nx];
+    if(t === "." || (isLockedDoor(t) && openedDoorTiles.has(doorTileKey(nx,ny)))) open++;
+  }
+  return open;
+}
+
+
+for (let i=1; i<spine.length && doors.length<DOOR_COUNT; i++) {
+  const a = rooms[spine[i-1]];
+  const b = rooms[spine[i]];
+  const color = colors[i % colors.length];
+
+  const path = bfsPath(a.cx, a.cy, b.cx, b.cy);
+  if (!path) continue;
+
+  // Candidate tiles: on path, not inside room A or B, prefer corridor chokepoints
+  const candidates = [];
+  for (let pi=1; pi<path.length-1; pi++) {
+    const p = path[pi];
+    const rid = inAnyRoom(p.x,p.y);
+    if (rid === a.id || rid === b.id) continue; // must be outside both rooms
+    if (grid[p.y][p.x] !== ".") continue;
+    candidates.push({ ...p, score: corridorScore(p.x,p.y) });
+  }
+  if (!candidates.length) continue;
+
+  // Prefer true corridors (score==2), else take lowest score available
+  candidates.sort((u,v)=>u.score - v.score);
+  const bestScore = candidates[0].score;
+  const bestPool = candidates.filter(c=>c.score === bestScore);
+  const pick = bestPool[Math.floor(Math.random()*bestPool.length)];
+
+  grid[pick.y][pick.x] = color;
+  doors.push({ color, roomA:a.id, roomB:b.id, x:pick.x, y:pick.y });
+}
+
+    if (doors.length < DOOR_COUNT) throw new Error("Not enough corridor doors on the spine; reroll");
+
+
+   // Place keys so the map is ALWAYS winnable:
+// For door i, the matching key is guaranteed to be placed in the region
+// reachable from start when only doors < i are considered passable.
+const keys = [];
+
+// door tiles that we treat as passable during generation (NOT in gameplay)
+const openedDoorTiles = new Set();
+
+function doorTileKey(x,y){ return `${x},${y}`; }
+function isLockedDoor(ch){ return ch==="R"||ch==="G"||ch==="B"||ch==="Y"; }
+
+// Reachability on the generation grid
+function reachableFromStart(){
+  const W = WIDTH, H = HEIGHT;
+  const seen = Array.from({length:H}, ()=>Array.from({length:W}, ()=>false));
+  const q = [{x:start.x, y:start.y}];
+  seen[start.y][start.x] = true;
+
+  while(q.length){
+    const cur = q.shift();
+    for(const d of [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]){
+      const nx = cur.x + d.x, ny = cur.y + d.y;
+      if(nx<0||ny<0||nx>=W||ny>=H) continue;
+      if(seen[ny][nx]) continue;
+
+      const t = grid[ny][nx];
+      if(t === "#") continue;
+
+      // doors only passable if we "opened" that specific door tile during generation
+      if(isLockedDoor(t) && !openedDoorTiles.has(doorTileKey(nx,ny))) continue;
+
+      // otherwise passable
+      seen[ny][nx] = true;
+      q.push({x:nx,y:ny});
+    }
+  }
+  return seen;
+}
+
+// helper used earlier in your door patch — keep using it
+// function inAnyRoom(x,y) { ... }  (already above)
+
+function corridorScore(x,y){
+  let open=0;
+  for(const d of [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]){
+    const nx=x+d.x, ny=y+d.y;
+    if(nx<0||ny<0||nx>=WIDTH||ny>=HEIGHT) continue;
+    const t = grid[ny][nx];
+    if(t === "." || (isLockedDoor(t) && openedDoorTiles.has(doorTileKey(nx,ny)))) open++;
+  }
+  return open; // 2 corridor, 3+ junction/room-ish
+}
+
+function placeKeyForDoor(door, seen){
+  const candidates = [];
+
+  for(let y=1; y<HEIGHT-1; y++){
+    for(let x=1; x<WIDTH-1; x++){
+      if(!seen[y][x]) continue;
+      if(grid[y][x] !== ".") continue;
+      if(x===start.x && y===start.y) continue;
+      if(x===goal.x && y===goal.y) continue;
+
+      const rid = inAnyRoom(x,y);
+      const inRoom = rid !== -1;
+
+      // prefer rooms and not corridor chokes, but allow fallback
+      candidates.push({
+        x,y,
+        score: (inRoom ? 0 : 100) + corridorScore2(x,y) // rooms first; among them prefer less corridor-ish
+      });
+    }
+  }
+
+  if(!candidates.length) return false;
+
+  candidates.sort((a,b)=>a.score-b.score);
+  const bestScore = candidates[0].score;
+  const pool = candidates.filter(c=>c.score===bestScore);
+  const pick = pool[Math.floor(Math.random()*pool.length)];
+
+  const keyTile =
+    door.color==="R" ? "r" :
+    door.color==="G" ? "g" :
+    door.color==="B" ? "b" : "y";
+
+  grid[pick.y][pick.x] = keyTile;
+  keys.push({ color: door.color, x: pick.x, y: pick.y });
+  return true;
+}
+
+// Place keys in door order; unlock door i (for generation reachability) after placing its key
+for (let i=0; i<doors.length; i++) {
+  const seen = reachableFromStart();
+  const ok = placeKeyForDoor(doors[i], seen);
+  if (!ok) { /* optional fallback */ }
+  openedDoorTiles.add(doorTileKey(doors[i].x, doors[i].y));
+}
+
+// Validate: goal must require EVERY door (no bypass routes).
+function reachableToGoal(openSet){
+  const seen = Array.from({length:HEIGHT}, ()=>Array(WIDTH).fill(false));
+  const qq = [{x:start.x,y:start.y}];
+  seen[start.y][start.x]=true;
+  while(qq.length){
+    const p = qq.shift();
+    if(p.x===goal.x && p.y===goal.y) return true;
+    for(const d of [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]){
+      const nx=p.x+d.x, ny=p.y+d.y;
+      if(nx<0||ny<0||nx>=WIDTH||ny>=HEIGHT) continue;
+      if(seen[ny][nx]) continue;
+      const t = grid[ny][nx];
+      if(t==="#") continue;
+      const isDoor = (t==="R"||t==="G"||t==="B"||t==="Y");
+      if(isDoor && !openSet.has(doorTileKey(nx,ny))) continue; // locked
+      seen[ny][nx]=true;
+      qq.push({x:nx,y:ny});
+    }
+  }
+  return false;
+}
+const allOpen = new Set(doors.map(d=>doorTileKey(d.x,d.y)));
+if(!reachableToGoal(allOpen)) throw new Error("Validation failed: goal unreachable.");
+for(const d of doors){
+  const openMinusOne = new Set(allOpen);
+  openMinusOne.delete(doorTileKey(d.x,d.y));
+  if(reachableToGoal(openMinusOne)) throw new Error("Validation failed: a door is bypassable.");
+}
+
+return { width: WIDTH, height: HEIGHT, grid, rooms, start, goal, doors, keys };
+}
+
+
+
+  /* =========================================================
+     PART 2: GAME RULES (Boo/mobs/lures/sprouts)
+     ========================================================= */
+  const DIR4 = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}];
+
+  function createGameState(dungeon, config = {}) {
+    const MOB_COUNT = config.mobCount ?? 10;
+    const MOB_CHASE_RANGE = config.mobChaseRange ?? 10;
+    const LURES_START = config.luresStart ?? 2;
+    const LURE_PICKUPS = config.lurePickups ?? 10;
+    const FREEZE_TURNS = config.freezeTurns ?? 18;
+    const SPROUT_PICKUPS = config.sproutPickups ?? Math.max(1, Math.floor(MOB_COUNT / 2));
+
+    const s = {
+      dungeon,
+      moves: 0,
+      gameOver: false,
+      win: false,
+      doorsOpened: 0,
+      boo: { x:dungeon.start.x, y:dungeon.start.y, lures:LURES_START, sprouts:0, carryKey:null },
+      placedLure: null,
+      toxic: new Map(),
+      mobs: [],
+      cfg: { MOB_COUNT, MOB_CHASE_RANGE, FREEZE_TURNS, LURE_PICKUPS, SPROUT_PICKUPS },
+      log: []
+    };
+
+    placePickups(s);
+    placeMobs(s);
+
+    return s;
+  }
+
+  function pushLog(s, msg){
+    s.log.unshift(msg);
+    if(s.log.length>200) s.log.length=200;
+  }
+
+  function inBounds(s,x,y){ return x>=0 && y>=0 && x<s.dungeon.width && y<s.dungeon.height; }
+  function tileAt(s,x,y){ return s.dungeon.grid[y][x]; }
+  function setTile(s,x,y,ch){ s.dungeon.grid[y][x]=ch; }
+  function isGoal(s,x,y){ return x===s.dungeon.goal.x && y===s.dungeon.goal.y; }
+  function toxicKey(x,y){ return `${x},${y}`; }
+  function isToxic(s,x,y){ return s.toxic.has(toxicKey(x,y)); }
+
+  function doorName(c){ return ({R:"RED",G:"GREEN",B:"BLUE",Y:"YELLOW"}[c] || "???"); }
+  function dist(ax,ay,bx,by){ return Math.abs(ax-bx)+Math.abs(ay-by); }
+
+  function passableForBoo(s,x,y){
+    const t = tileAt(s,x,y);
+    if(t==="#") return false;
+    if(t==="R") return s.boo.carryKey==="R";
+    if(t==="G") return s.boo.carryKey==="G";
+    if(t==="B") return s.boo.carryKey==="B";
+    if(t==="Y") return s.boo.carryKey==="Y";
+    return true;
+  }
+  function passableForMob(s,x,y){
+    const t = tileAt(s,x,y);
+    if(t==="#") return false;
+    if(t==="R"||t==="G"||t==="B"||t==="Y") return false;
+    return true;
+  }
+
+  function nextStepToward(s, sx,sy, tx,ty, passableFn){
+    if(sx===tx && sy===ty) return null;
+    const W=s.dungeon.width, H=s.dungeon.height;
+    const prev = Array.from({length:H}, ()=>Array.from({length:W}, ()=>null));
+    const q=[{x:sx,y:sy}];
+    prev[sy][sx]={x:sx,y:sy};
+
+    while(q.length){
+      const cur=q.shift();
+      for(const d of DIR4){
+        const nx=cur.x+d.x, ny=cur.y+d.y;
+        if(!inBounds(s,nx,ny)) continue;
+        if(prev[ny][nx]) continue;
+        if(!passableFn(s,nx,ny)) continue;
+        prev[ny][nx]=cur;
+
+        if(nx===tx && ny===ty){
+          let bx=nx, by=ny;
+          let p=prev[by][bx];
+          while(p && !(p.x===sx && p.y===sy)){
+            bx=p.x; by=p.y;
+            p=prev[by][bx];
+          }
+          return {x:bx,y:by};
+        }
+        q.push({x:nx,y:ny});
+      }
+    }
+    return null;
+  }
+
+  function randomFloorTile(s, minDistFromBoo=0){
+    const W=s.dungeon.width, H=s.dungeon.height;
+    for(let tries=0; tries<60000; tries++){
+      const x=1+Math.floor(Math.random()*(W-2));
+      const y=1+Math.floor(Math.random()*(H-2));
+      if(tileAt(s,x,y)!==".") continue;
+      if(dist(x,y,s.boo.x,s.boo.y) < minDistFromBoo) continue;
+      if(isGoal(s,x,y)) continue;
+      return {x,y};
+    }
+    for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++) if(tileAt(s,x,y)===".") return {x,y};
+    return {x:s.boo.x,y:s.boo.y};
+  }
+
+  function placePickups(s){
+    // Lures (u)
+    let placed=0, tries=0;
+    while(placed < s.cfg.LURE_PICKUPS && tries < 60000){
+      tries++;
+      const p=randomFloorTile(s,10);
+      if(tileAt(s,p.x,p.y)!==".") continue;
+      setTile(s,p.x,p.y,"u");
+      placed++;
+    }
+    // Sprouts (s)
+    placed=0; tries=0;
+    while(placed < s.cfg.SPROUT_PICKUPS && tries < 60000){
+      tries++;
+      const p=randomFloorTile(s,12);
+      if(tileAt(s,p.x,p.y)!==".") continue;
+      setTile(s,p.x,p.y,"s");
+      placed++;
+    }
+  }
+
+  function placeMobs(s){
+    s.mobs=[];
+    let tries=0;
+    while(s.mobs.length < s.cfg.MOB_COUNT && tries < 80000){
+      tries++;
+      const p=randomFloorTile(s,14);
+      if(dist(p.x,p.y,s.boo.x,s.boo.y) < 12) continue;
+      if(s.mobs.some(m=>m.x===p.x && m.y===p.y)) continue;
+      s.mobs.push({x:p.x,y:p.y,frozen:0,vx:0,vy:0,aggro:false});
+    }
+  }
+
+  function moveMobs(s){
+    const target = s.placedLure ? s.placedLure : {x:s.boo.x,y:s.boo.y};
+
+    for(let i=0;i<s.mobs.length;i++){
+      const m=s.mobs[i];
+
+      if(m.frozen>0){
+        m.frozen--;
+        if(isToxic(s,m.x,m.y)){
+          s.toxic.delete(toxicKey(m.x,m.y));
+          mobDieSfx();
+          triggerShake(3,10);
+          pushLog(s,"A frozen mob touched the toxic cloud and died.");
+          s.mobs.splice(i,1); i--;
+        }
+        continue;
+      }
+
+      const d=dist(m.x,m.y,target.x,target.y);
+      m.aggro = (d <= s.cfg.MOB_CHASE_RANGE);
+      let step=null;
+
+      if(d <= s.cfg.MOB_CHASE_RANGE){
+        step = nextStepToward(s, m.x,m.y, target.x,target.y, passableForMob);
+      }
+      if(!step){
+        const opts=[];
+        for(const dd of DIR4){
+          const nx=m.x+dd.x, ny=m.y+dd.y;
+          if(inBounds(s,nx,ny) && passableForMob(s,nx,ny)) opts.push({x:nx,y:ny});
+        }
+        if(opts.length) step = opts[Math.floor(Math.random()*opts.length)];
+      }
+
+      if(step && !s.mobs.some(o=>o!==m && o.x===step.x && o.y===step.y)){
+        const ox=m.x, oy=m.y;
+        m.x=step.x; m.y=step.y;
+        m.vx = m.x-ox; m.vy = m.y-oy;
+      } else {
+        m.vx = 0; m.vy = 0;
+      }
+
+      if(isToxic(s,m.x,m.y)){
+        s.toxic.delete(toxicKey(m.x,m.y));
+        mobDieSfx();
+        pushLog(s,"☠️ A mob walked into the toxic cloud and died.");
+        s.mobs.splice(i,1); i--;
+        continue;
+      }
+
+      if(s.placedLure && m.x===s.placedLure.x && m.y===s.placedLure.y){
+        s.placedLure=null;
+        m.frozen=s.cfg.FREEZE_TURNS;
+        lureHitSfx();
+        pushLog(s,`Mob took the lure → frozen for ${s.cfg.FREEZE_TURNS} moves.`);
+      }
+    }
+  }
+
+  function tryMoveBoo(s,dx,dy){
+    if(s.gameOver || s.win) return;
+    const nx=s.boo.x+dx, ny=s.boo.y+dy;
+    if(!inBounds(s,nx,ny)) return;
+    if(!passableForBoo(s,nx,ny)){
+      pushLog(s,"Bonk. Wall or locked door.");
+      return;
+    }
+
+    const t=tileAt(s,nx,ny);
+    if(t==="R"||t==="G"||t==="B"||t==="Y"){
+      setTile(s,nx,ny,".");
+      pushLog(s,`Boo opened a ${doorName(t)} door. *BARK* Key used.`);
+      s.boo.carryKey=null;
+      s.doorsOpened++;
+      barkSfx();
+    }
+
+    s.boo.vx = dx; s.boo.vy = dy;
+
+    s.boo.x=nx; s.boo.y=ny;
+    s.moves++;
+
+    if(isGoal(s,s.boo.x,s.boo.y)){
+      if(!s.win){
+        s.win=true;
+        winCelebration();
+        triggerShake(4,14);
+        pushLog(s,`✅ Boo got the pantry ball in ${s.moves} moves.`);
+      }
+      return;
+    }
+
+    moveMobs(s);
+
+    if(s.mobs.some(m=>m.x===s.boo.x && m.y===s.boo.y)){
+      s.gameOver=true;
+      pushLog(s,"💀 Boo got caught. Game over.");
+      return;
+    }
+  }
+
+  function pickupHere(s){
+    if(s.gameOver || s.win) return;
+    const x=s.boo.x, y=s.boo.y;
+    const t=tileAt(s,x,y);
+
+    if(t==="r"||t==="g"||t==="b"||t==="y"){
+      if(s.boo.carryKey){ pushLog(s,"One key at a time. Drop it first (X)."); return; }
+      s.boo.carryKey = (t==="r")?"R":(t==="g")?"G":(t==="b")?"B":"Y";
+      setTile(s,x,y,".");
+      pushLog(s,`Picked up a ${doorName(s.boo.carryKey)} key.`);
+      return;
+    }
+    if(t==="u"){
+      s.boo.lures++;
+      setTile(s,x,y,".");
+      pushLog(s,"Picked up a lure.");
+      return;
+    }
+    if(t==="s"){
+      s.boo.sprouts++;
+      setTile(s,x,y,".");
+      pushLog(s,"Picked up a sprout.");
+      return;
+    }
+    pushLog(s,"Nothing here.");
+  }
+
+  function dropKey(s){
+    if(s.gameOver || s.win) return;
+    if(!s.boo.carryKey){ pushLog(s,"No key to drop."); return; }
+    const x=s.boo.x, y=s.boo.y;
+    if(tileAt(s,x,y)!=="."){ pushLog(s,"Can't drop here."); return; }
+
+    const k=s.boo.carryKey;
+    const tile = (k==="R")?"r":(k==="G")?"g":(k==="B")?"b":"y";
+    setTile(s,x,y,tile);
+    pushLog(s,`Dropped ${doorName(k)} key.`);
+    s.boo.carryKey=null;
+  }
+
+  function placeLure(s){
+    if(s.gameOver || s.win) return;
+    if(s.boo.lures<=0){ pushLog(s,"No lures."); return; }
+    if(s.placedLure){ pushLog(s,"Lure already placed."); return; }
+    s.placedLure={x:s.boo.x,y:s.boo.y};
+    s.boo.lures--;
+    lurePlaceSfx();
+    pushLog(s,`Lure placed. Mob freezes for ${s.cfg.FREEZE_TURNS} moves on contact.`);
+  }
+
+  function fart(s){
+    if(s.gameOver || s.win) return;
+    if(s.boo.sprouts<=0){ pushLog(s,"No sprouts."); return; }
+    const x=s.boo.x, y=s.boo.y;
+    const key=toxicKey(x,y);
+    if(s.toxic.has(key)){ pushLog(s,"Already toxic here."); return; }
+    s.boo.sprouts--;
+    s.toxic.set(key,true);
+    pushLog(s,"💨 ...");
+    fartSfx();
+  }
+
+  /* =========================================================
+     HUD
+     ========================================================= */
+  function syncHud(){
+    elMoves.textContent = String(state.moves);
+    elLures.textContent = String(state.boo.lures);
+    elSprouts.textContent = String(state.boo.sprouts);
+    elCarry.textContent = state.boo.carryKey ? doorName(state.boo.carryKey) : "none";
+    elLureActive.textContent = state.placedLure ? "yes" : "no";
+
+    // Inventory chips (coloured boxes)
+    elInvLures.textContent = String(state.boo.lures);
+    elInvSprouts.textContent = String(state.boo.sprouts);
+    const k = state.boo.carryKey;
+    elInvKey.textContent = k ? doorName(k) : "none";
+    elInvKeyChip.classList.remove("r","g","b","y","n");
+    elInvKeyChip.classList.add(k ? k.toLowerCase() : "n");
+
+    // log
+    elLog.innerHTML = "";
+    for(const line of state.log.slice(0, 40)){
+      const d=document.createElement("div");
+      d.textContent=line;
+      elLog.appendChild(d);
+    }
+
+    if(state.win){
+      elStatus.textContent = `✅ Boo got the pantry ball in ${state.moves} moves. Good dog.`;
+    } else if(state.gameOver){
+      elStatus.textContent = "💀 Boo got caught. Instant Boo-miliation. Press R.";
+    } else {
+      elStatus.textContent = "Find keys → unlock doors → reach the pantry ball (O). Plan routes. Backtrack. Outsmart mobs.";
+    }
+  }
+
+  /* =========================================================
+     RENDERING
+     ========================================================= */
+  function drawTile(sx,sy,color){
+    ctx.fillStyle = color;
+    ctx.fillRect(sx*TILE, sy*TILE, TILE, TILE);
+  }
+  function drawGlyph(sx,sy, fillColor, char, textColor="#0b0f14"){
+    const px=sx*TILE, py=sy*TILE;
+    ctx.fillStyle="#000";
+    ctx.fillRect(px+2,py+2,TILE-4,TILE-4);
+    ctx.fillStyle=fillColor;
+    ctx.fillRect(px+3,py+3,TILE-6,TILE-6);
+    ctx.fillStyle=textColor;
+    ctx.font="bold 11px monospace";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(char, px+TILE/2, py+TILE/2+0.5);
+  }
+// ================= 16-BIT TILE RENDERING (v9) =================
+
+  function pathRoundRect(px, py, w, h, r){
+    const rr = Math.max(0, Math.min(r, Math.min(w,h)/2));
+    ctx.beginPath();
+    ctx.moveTo(px+rr, py);
+    ctx.lineTo(px+w-rr, py);
+    ctx.quadraticCurveTo(px+w, py, px+w, py+rr);
+    ctx.lineTo(px+w, py+h-rr);
+    ctx.quadraticCurveTo(px+w, py+h, px+w-rr, py+h);
+    ctx.lineTo(px+rr, py+h);
+    ctx.quadraticCurveTo(px, py+h, px, py+h-rr);
+    ctx.lineTo(px, py+rr);
+    ctx.quadraticCurveTo(px, py, px+rr, py);
+    ctx.closePath();
+  }
+
+
+function tileInRoom(dungeon, x, y){
+  // rooms array is small; linear scan is fine
+  for(const r of dungeon.rooms){
+    if(x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h) return true;
+  }
+  return false;
+}
+
+function roomAt(dungeon, x, y){
+  for(const r of dungeon.rooms){
+    if(x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h) return r;
+  }
+  return null;
+}
+
+
+function drawWall16(sx, sy){
+  const px=sx*TILE, py=sy*TILE;
+  // outer block
+  ctx.fillStyle = COL.wallOuter;
+  ctx.fillRect(px,py,TILE,TILE);
+  // inner face inset
+  ctx.fillStyle = COL.wallInner;
+  ctx.fillRect(px+2,py+2,TILE-4,TILE-4);
+  // highlight + shadow to feel 90s
+  ctx.fillStyle = "rgba(255,255,255,0.10)";
+  ctx.fillRect(px+2,py+2,TILE-4,2);
+  ctx.fillRect(px+2,py+2,2,TILE-4);
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.fillRect(px+2,py+TILE-4,TILE-4,2);
+  ctx.fillRect(px+TILE-4,py+2,2,TILE-4);
+  // a couple of subtle brick specks
+  if(((sx*73 + sy*97) & 7) === 0){
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillRect(px+5,py+6,2,2);
+  }
+}
+
+function drawFloor16(sx, sy, isRoom, nWall, wWall, theme, mx, my){
+  const px=sx*TILE, py=sy*TILE;
+  let base = isRoom ? COL.floorRoom : COL.floorHall;
+  if(isRoom){
+    if(theme==='wood') base = COL.floorWood;
+    else if(theme==='tile') base = COL.floorTile;
+    else if(theme==='pantry') base = COL.floorPantry;
+    else base = COL.floorCarpet;
+  }
+  ctx.fillStyle = base;
+  ctx.fillRect(px,py,TILE,TILE);
+
+  // subtle dithering (non-repeating enough)
+  const h = (sx*73856093) ^ (sy*19349663);
+  if((h & 15) === 0){
+    ctx.fillStyle = "rgba(255,255,255,0.10)";
+    ctx.fillRect(px+3,py+5,2,2);
+  } else if((h & 31) === 7){
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.fillRect(px+TILE-6,py+4,2,2);
+  }
+
+  // wall-to-floor contact shadows (SNES depth)
+  if(nWall){
+    ctx.fillStyle = COL.shadowA;
+    ctx.fillRect(px,py,TILE,3);
+    ctx.fillStyle = COL.shadowB;
+    ctx.fillRect(px,py+3,TILE,2);
+  }
+  if(wWall){
+    ctx.fillStyle = COL.shadowA;
+    ctx.fillRect(px,py,3,TILE);
+    ctx.fillStyle = COL.shadowB;
+    ctx.fillRect(px+3,py,2,TILE);
+  }
+}
+
+function drawBevelTile(sx, sy, base){
+  const px=sx*TILE, py=sy*TILE;
+  // base
+  ctx.fillStyle = base;
+  ctx.fillRect(px,py,TILE,TILE);
+  // subtle bevel (SNES-ish)
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.fillRect(px+1,py+1,TILE-2,2);
+  ctx.fillRect(px+1,py+1,2,TILE-2);
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  ctx.fillRect(px+1,py+TILE-3,TILE-2,2);
+  ctx.fillRect(px+TILE-3,py+1,2,TILE-2);
+}
+
+function drawDoorTile(sx, sy, base){
+  const px=sx*TILE, py=sy*TILE;
+  drawBevelTile(sx,sy,base);
+  // frame
+  ctx.fillStyle = "rgba(0,0,0,0.40)";
+  ctx.fillRect(px+2,py+2,TILE-4,TILE-4);
+  // inner panel
+  ctx.fillStyle = "rgba(255,255,255,0.10)";
+  ctx.fillRect(px+3,py+3,TILE-6,TILE-6);
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.fillRect(px+4,py+5,TILE-8,TILE-10);
+  // knob
+  ctx.beginPath();
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.arc(px+TILE-7, py+TILE/2+1, 2.2, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.arc(px+TILE-7, py+TILE/2+1, 1.0, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawKeyTile(sx, sy, base){
+  const px=sx*TILE, py=sy*TILE;
+  drawBevelTile(sx,sy,base);
+  // rounded "head"
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.arc(px+8, py+9, 4.5, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.30)";
+  ctx.beginPath();
+  ctx.arc(px+8, py+9, 3.2, 0, Math.PI*2);
+  ctx.fill();
+  // stem
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.fillRect(px+10, py+8, 8, 3);
+  // teeth
+  ctx.fillRect(px+15, py+11, 3, 3);
+  ctx.fillRect(px+12, py+11, 2, 2);
+  // shine
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillRect(px+3, py+3, 6, 2);
+}
+
+function drawSproutTile(sx, sy){
+  const px=sx*TILE, py=sy*TILE;
+  // soft shadow
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(px+TILE/2, py+TILE/2+6, 7, 3, 0, 0, Math.PI*2);
+  ctx.fill();
+  // round sprout body
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2+2, 6.5, 0, Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = COL.sprout;
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2+1, 6, 0, Math.PI*2);
+  ctx.fill();
+  // leaf
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.ellipse(px+TILE/2-3, py+TILE/2-6, 4, 2.5, -0.4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(px+TILE/2+3, py+TILE/2-6, 4, 2.5, 0.4, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawLurePickupTile(sx,sy){
+  const px=sx*TILE, py=sy*TILE;
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.ellipse(px+TILE/2, py+TILE/2+6, 7, 3, 0, 0, Math.PI*2);
+  ctx.fill();
+  // little squeaky toy (bone-ish)
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.roundRect(px+7, py+10, TILE-14, TILE-18, 6);
+  ctx.fill();
+  ctx.fillStyle = COL.lurePickup;
+  ctx.beginPath();
+  ctx.roundRect(px+6, py+9, TILE-12, TILE-18, 6);
+  ctx.fill();
+  // shine
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.roundRect(px+8, py+11, TILE-18, 5, 3);
+  ctx.fill();
+  // tiny knot ends
+  ctx.fillStyle = "rgba(0,0,0,0.15)";
+  ctx.beginPath();
+  ctx.arc(px+7, py+TILE/2, 4, 0, Math.PI*2);
+  ctx.arc(px+TILE-7, py+TILE/2, 4, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawLurePlacedTile(sx,sy){
+  const px=sx*TILE, py=sy*TILE;
+  // target marker
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2+5, 7, 0, Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle = COL.lurePlaced;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2, 7, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2, 3, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.fillStyle = COL.lurePlaced;
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2, 1.5, 0, Math.PI*2);
+  ctx.fill();
+}
+
+
+function drawBooTile(sx, sy){
+  const px=sx*TILE, py=sy*TILE;
+
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.30)";
+  ctx.beginPath();
+  ctx.ellipse(px+TILE/2, py+TILE-4, 8, 3, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // body (rounded)
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.roundRect(px+4, py+5, TILE-8, TILE-8, 5);
+  ctx.fill();
+
+  ctx.fillStyle = COL.boo;
+  ctx.beginPath();
+  ctx.roundRect(px+4, py+4, TILE-8, TILE-8, 5);
+  ctx.fill();
+
+  // ears
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.beginPath();
+  ctx.moveTo(px+6, py+6);
+  ctx.lineTo(px+3, py+12);
+  ctx.lineTo(px+8, py+12);
+  ctx.closePath(); ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(px+TILE-6, py+6);
+  ctx.lineTo(px+TILE-3, py+12);
+  ctx.lineTo(px+TILE-8, py+12);
+  ctx.closePath(); ctx.fill();
+
+  // face patch
+  ctx.fillStyle = "rgba(255,255,255,0.18)";
+  ctx.beginPath();
+  ctx.roundRect(px+7, py+9, TILE-14, TILE-14, 4);
+  ctx.fill();
+
+  // eyes
+  ctx.fillStyle = (m.aggro ? "#ff2d2d" : "#0b0f14");
+  ctx.fillRect(px+8, py+11, 2, 2);
+  ctx.fillRect(px+TILE-10, py+11, 2, 2);
+
+  // nose
+  ctx.fillStyle = "#0b0f14";
+  ctx.beginPath();
+  ctx.arc(px+TILE/2, py+TILE/2+4, 1.7, 0, Math.PI*2);
+  ctx.fill();
+
+  // highlight
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.fillRect(px+5, py+5, 7, 2);
+}
+
+
+// ================= MOB RENDERING (v8) =================
+function drawMobTile(sx, sy, m){
+  const px = sx*TILE, py = sy*TILE;
+
+  // simple 2-frame "breathing" pulse based on move count
+  const pulse = (state.moves % 2 === 0) ? 0 : 1;
+
+  // colour by state
+  const base = (m.frozen>0) ? COL.frozen : (m.aggro ? "#ff4b4b" : COL.mob);
+
+  // shadow
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fillRect(px+3, py+4, TILE-6, TILE-6);
+
+  // outer body (slightly darker frame)
+  ctx.fillStyle = "rgba(0,0,0,0.25)";
+  ctx.fillRect(px+1-pulse, py+1-pulse, TILE-2+pulse*2, TILE-2+pulse*2);
+
+  // inner body
+  ctx.fillStyle = base;
+  ctx.fillRect(px+2-pulse, py+2-pulse, TILE-4+pulse*2, TILE-4+pulse*2);
+
+  // highlight strip
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(px+3-pulse, py+3-pulse, TILE-6+pulse*2, 3);
+
+  // directional eyes (based on last movement)
+  const vx = (m.vx||0), vy = (m.vy||0);
+  const ex = vx*2, ey = vy*2;
+
+  // eye whites
+  ctx.fillStyle = "#e6edf3";
+  ctx.fillRect(px+6+ex, py+7+ey, 3, 3);
+  ctx.fillRect(px+TILE-9+ex, py+7+ey, 3, 3);
+
+  // pupils
+  ctx.fillStyle = "#0b0f14";
+  ctx.fillRect(px+7+ex, py+8+ey, 1, 1);
+  ctx.fillRect(px+TILE-8+ex, py+8+ey, 1, 1);
+
+  // frozen indicator
+  if(m.frozen>0){
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.fillRect(px+TILE/2-1, py+TILE-6, 2, 4);
+  }
+
+  // frozen sparkle
+  if(m.frozen>0){
+    ctx.fillStyle = "rgba(230,237,243,0.25)";
+    ctx.fillRect(px+5, py+5, 2, 2);
+    ctx.fillRect(px+TILE-7, py+6, 2, 2);
+    ctx.fillRect(px+8, py+TILE-7, 2, 2);
+  }
+}
+
+
+
+  function draw(){
+    updateViewportSize();
+    updateCamera();
+
+    ctx.fillStyle = COL.floor;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // screen shake
+    const shx = cam.shakeMag ? (Math.random()*2-1)*cam.shakeMag : 0;
+    const shy = cam.shakeMag ? (Math.random()*2-1)*cam.shakeMag : 0;
+    ctx.save();
+    ctx.translate(shx, shy);
+
+    // Tiles
+    for(let sy=0; sy<cam.vh; sy++){
+      for(let sx=0; sx<cam.vw; sx++){
+        const mx=cam.x0+sx;
+        const my=cam.y0+sy;
+        const t=state.dungeon.grid[my][mx];
+
+        if(t==="#"){ drawWall16(sx,sy); continue; }
+
+        const room = roomAt(state.dungeon, mx, my);
+        const isRoom = !!room;
+        const theme = room ? room.theme : null;
+        const nWall = (my>0 && state.dungeon.grid[my-1][mx]==="#");
+        const wWall = (mx>0 && state.dungeon.grid[my][mx-1]==="#");
+        drawFloor16(sx,sy,isRoom,nWall,wWall,theme,mx,my);
+
+        // goal/pantry ball
+        if(mx===state.dungeon.goal.x && my===state.dungeon.goal.y){
+          drawTile(sx,sy,COL.pantry);
+          drawGlyph(sx,sy, COL.ball, "O", "#0b0f14");
+          continue;
+        }
+
+        // toxic cloud
+        if(isToxic(state,mx,my)){
+          drawTile(sx,sy,COL.toxic);
+          drawGlyph(sx,sy, "#0b1119", (state.moves%2===0? "~":"≈"), "#e6edf3");
+        }
+
+        // doors
+        if(t==="R"){ drawDoorTile(sx,sy,COL.doorR); continue; }
+        if(t==="G"){ drawDoorTile(sx,sy,COL.doorG); continue; }
+        if(t==="B"){ drawDoorTile(sx,sy,COL.doorB); continue; }
+        if(t==="Y"){ drawDoorTile(sx,sy,COL.doorY); continue; }
+
+        // keys
+        if(t==="r"){ drawKeyTile(sx,sy,COL.keyR); continue; }
+        if(t==="g"){ drawKeyTile(sx,sy,COL.keyG); continue; }
+        if(t==="b"){ drawKeyTile(sx,sy,COL.keyB); continue; }
+        if(t==="y"){ drawKeyTile(sx,sy,COL.keyY); continue; }
+
+        // pickups
+        if(t==="u"){ drawLurePickupTile(sx,sy); continue; }
+        if(t==="s"){ drawSproutTile(sx,sy); continue; }
+      }
+    }
+
+    // placed lure
+    if(state.placedLure && isVisible(state.placedLure.x, state.placedLure.y)){
+      const {sx,sy}=toScreen(state.placedLure.x, state.placedLure.y);
+      drawLurePlacedTile(sx,sy);
+    }
+
+// mobs
+for(const m of state.mobs){
+  if(!isVisible(m.x,m.y)) continue;
+  const {sx,sy}=toScreen(m.x,m.y);
+  drawMobTile(sx,sy,m);
+}
+
+    // Boo
+    if(isVisible(state.boo.x, state.boo.y)){
+      const {sx,sy}=toScreen(state.boo.x, state.boo.y);
+      drawBooTile(sx,sy);
+    }
+
+    ctx.restore();
+
+    // Win FX (screen-space overlay)
+    if(winFx.active){
+      ctx.save();
+      renderWinFx();
+      ctx.restore();
+    }
+
+    // border
+    ctx.strokeStyle = COL.ui;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1,1,canvas.width-2,canvas.height-2);
+  }
+
+  /* =========================================================
+     RESET / INPUT LOOP
+     ========================================================= */
+  let state = null;
+
+  function reset(withLog){
+    // Inventory MUST reset: no keys, no sprouts
+    // Keys exist only on the floor. Sprouts start at 0 in pocket.
+    let dungeon = null;
+    let lastErr = null;
+
+    // Hard mode pushes the generator; retry more and gracefully fall back if needed.
+    const attemptConfigs = [];
+    attemptConfigs.push({ width: CFG.width, height: CFG.height, rooms: CFG.rooms, doorCount: CFG.doorCount });
+
+    if (currentMode === "hard") {
+      attemptConfigs.push({ width: CFG.width, height: CFG.height, rooms: Math.max(18, CFG.rooms - 6), doorCount: CFG.doorCount });
+      attemptConfigs.push({ width: Math.max(45, CFG.width - 6), height: Math.max(85, CFG.height - 20), rooms: Math.max(18, CFG.rooms - 8), doorCount: CFG.doorCount });
+      // Last resort: generate an Easy-sized house but keep Hard gameplay settings (mobs/doors handled elsewhere)
+      attemptConfigs.push({ width: MODES.easy.width, height: MODES.easy.height, rooms: MODES.easy.rooms, doorCount: CFG.doorCount });
+    }
+
+    for (const conf of attemptConfigs) {
+      for (let tries = 0; tries < 220 && !dungeon; tries++) {
+        try {
+          dungeon = generateDungeon(conf);
+        } catch (e) {
+          lastErr = e;
+          dungeon = null;
+        }
+      }
+      if (dungeon) break;
+    }
+
+    if (!dungeon) {
+      // No hard crash: fall back to Easy full config so you can still play.
+      currentMode = "easy";
+      CFG = { ...MODES.easy };
+      for (let tries = 0; tries < 220 && !dungeon; tries++) {
+        try { dungeon = generateDungeon({ width: CFG.width, height: CFG.height, rooms: CFG.rooms, doorCount: CFG.doorCount }); }
+        catch(e){ lastErr = e; dungeon = null; }
+      }
+      if (!dungeon) throw (lastErr || new Error("Failed to generate a valid house."));
+    }
+
+    state = createGameState(dungeon, {
+      mobCount: CFG.mobCount,
+      mobChaseRange: CFG.mobChaseRange,
+      luresStart: CFG.luresStart,
+      lurePickups: CFG.lurePickups,
+      freezeTurns: CFG.freezeTurns,
+      sproutPickups: CFG.sproutPickups
+    });
+
+    // Ensure start tile not blocked by a door (rare edge case)
+    state.dungeon.grid[state.boo.y][state.boo.x] = ".";
+
+    // Ensure goal tile is floor-ish (we draw it as pantry regardless)
+    state.dungeon.grid[state.dungeon.goal.y][state.dungeon.goal.x] = ".";
+
+    state.log = [];
+    if(withLog) pushLog(state, "New house generated. Inventory reset. Plan your route.");
+    else pushLog(state, "Boo begins the raid. (Pickups are manual with E.)");
+
+
+    // Re-centre camera immediately (important after death/reset)
+    updateViewportSize();
+    cam.y = NaN;          // forces snap to target on next update
+    cam.shake = 0;
+    cam.shakeMag = 0;
+    updateCamera();
+
+    syncHud();
+    draw();
+  }
+
+  
+  function resumeAudioIfNeeded(){
+    try{
+      if (typeof ensureAudio === "function") ensureAudio();
+      if (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(()=>{});
+      }
+    }catch(_){}
+  }
+
+  function handleInputKey(k){
+    if(!k) return;
+    k = String(k).toLowerCase();
+
+    // Some actions can run even if state isn't ready (reset)
+    if(k==="r"){ reset(true); return; }
+
+    if(!state) return;
+
+    resumeAudioIfNeeded();
+
+    if(k==="e"){ pickupHere(state); syncHud(); draw(); return; }
+    if(k==="x"){ dropKey(state); syncHud(); draw(); return; }
+    if(k==="l"){ placeLure(state); syncHud(); draw(); return; }
+    if(k==="f"){ fart(state); syncHud(); draw(); return; }
+    if(k==="m"){ toggleMusic(); return; }
+
+    let dx=0, dy=0;
+    if(k==="arrowup" || k==="w") dy=-1;
+    else if(k==="arrowdown" || k==="s") dy=1;
+    else if(k==="arrowleft" || k==="a") dx=-1;
+    else if(k==="arrowright" || k==="d") dx=1;
+    else return;
+
+    tryMoveBoo(state,dx,dy);
+    syncHud();
+    draw();
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if(e.repeat) return;
+    const k = e.key.toLowerCase();
+    const isMove = (k==="arrowup"||k==="arrowdown"||k==="arrowleft"||k==="arrowright"||k==="w"||k==="a"||k==="s"||k==="d");
+    if(isMove) e.preventDefault();
+    handleInputKey(k);
+  }, {passive:false});
+
+  // Touch controls (mobile)
+  const mc = document.querySelector(".mobileControls");
+  if(mc){
+    mc.addEventListener("pointerdown", (ev) => {
+      const btn = ev.target.closest("button[data-k]");
+      if(!btn) return;
+      ev.preventDefault();
+      const k = btn.getAttribute("data-k");
+      handleInputKey(k);
+    }, {passive:false});
+  }
+
+  window.addEventListener("resize", () => { if(state){ draw(); } });
+
+  /* =========================================================
+     UTILITIES
+     ========================================================= */
+  function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+  function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } }
+
+  /* =========================================================
+     START
+     ========================================================= */
+reset(false);
+
+})();
+</script>
+</body>
+</html>
+
